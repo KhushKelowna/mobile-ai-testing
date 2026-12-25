@@ -1,0 +1,7 @@
+node_modules/
+.app/
+apks/
+test-results/
+playwright-report/
+reports/
+appium.log
