@@ -1,0 +1,99 @@
+name: Android
+
+# Builds the app and runs the Appium tests on an Android emulator (REQ-RUN-002). Runs here on every
+# pull request, and in other repositories through workflow_call with the app commit to test.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      app_ref:
+        description: Commit of KhushKelowna/flaky-test-radar to test
+        type: string
+        required: true
+
+concurrency:
+  group: android-suite-${{ github.repository }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # In another repository, the tests come from this repository's main branch.
+      - uses: actions/checkout@v4
+        with:
+          repository: KhushKelowna/mobile-ai-testing
+          ref: ${{ github.repository == 'KhushKelowna/mobile-ai-testing' && github.sha || 'main' }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Choose the app commit
+        id: app
+        env:
+          APP_REF: ${{ inputs.app_ref }}
+        run: echo "commit=${APP_REF:-$(node -p "require('./app-under-test.json').commit")}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: KhushKelowna/flaky-test-radar
+          ref: ${{ steps.app.outputs.commit }}
+          path: .app
+          persist-credentials: false
+
+      - name: Look for an app that is already built from this commit
+        id: apk
+        uses: actions/cache@v4
+        with:
+          path: apks
+          key: apk-${{ steps.app.outputs.commit }}-${{ hashFiles('scripts/build-app.sh') }}
+      - uses: actions/cache@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('.app/mobile/package-lock.json') }}
+      - name: Build the app
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: scripts/build-app.sh .app apks/app.apk
+
+      - name: Install the tests and Appium
+        run: |
+          npm ci
+          npm install -g appium@4.1.0
+          appium driver install uiautomator2@10.8.7
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test on an Android phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: scripts/run-android.sh apks/app.apk
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-report
+          path: |
+            playwright-report/
+            reports/
+            appium.log
+          retention-days: 14
