@@ -14,8 +14,9 @@ export class TestScreen extends Screen {
     await this.scrollTo("latest-failure-run");
   }
 
+  /** Scrolls until the part below the results shows, so that the results are on screen too. */
   async scrollToResults(): Promise<void> {
-    await this.scrollTo("result-strip");
+    await this.scrollTo("latest-failure");
   }
 
   /** Which parts whose id starts like this reach the screen's edge. Fails if there are none at all. */

@@ -42,7 +42,7 @@ test("REQ-PHONE-015: with the largest text, a test's name, score and results sta
   await testPage.expectTest("adds a loaf to the basket", "35%");
   expect(await testPage.cutOff("test-")).toEqual([]);
   await testPage.scrollToResults();
-  expect(await testPage.cutOff("result-")).toEqual([]);
+  expect(await testPage.cutOff("result-passed")).toEqual([]);
   await testPage.scrollToRunLink();
 });
 

@@ -52,13 +52,16 @@ export interface Verdict {
   id: string;
   what: string;
   verdict: "caught" | "missed" | "not measured";
-  /** Titles of every failed test, also those outside `caught_by`. */
+  /** Failed tests for a requirement in `caught_by`. */
   failed: string[];
+  /** Failed tests for any other requirement: a side effect of the bug, or a flaky test. */
+  alsoFailed: string[];
 }
 
 export function judge(bug: PlantedBug, results: TestResult[] | null): Verdict {
-  if (!results) return { id: bug.id, what: bug.what, verdict: "not measured", failed: [] };
-  const failed = results.filter((r) => !r.passed).map((r) => r.title);
-  const caught = failed.some((title) => bug.caught_by.some((id) => title.startsWith(`${id}:`)));
-  return { id: bug.id, what: bug.what, verdict: caught ? "caught" : "missed", failed };
+  if (!results) return { id: bug.id, what: bug.what, verdict: "not measured", failed: [], alsoFailed: [] };
+  const expected = (title: string) => bug.caught_by.some((id) => title.startsWith(`${id}:`));
+  const all = results.filter((r) => !r.passed).map((r) => r.title);
+  const failed = all.filter(expected);
+  return { id: bug.id, what: bug.what, verdict: failed.length > 0 ? "caught" : "missed", failed, alsoFailed: all.filter((t) => !expected(t)) };
 }

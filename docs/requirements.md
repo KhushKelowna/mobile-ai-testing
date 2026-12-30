@@ -47,5 +47,5 @@ mobile apps that the app's specs do not spell out.
 ## Planted bugs (REQ-PLANT)
 
 - **REQ-PLANT-001:** `planted-bugs.yaml` lists bugs that are put into the app one at a time. Each edit must match exactly one place in the app's code, or the build stops.
-- **REQ-PLANT-002:** The whole suite runs on each build. A bug counts as caught only when a test for a requirement in its `caught_by` list fails. A run that did not finish every test counts as "not measured", never as caught.
+- **REQ-PLANT-002:** The whole suite runs on each build. A bug counts as caught only when a test for a requirement in its `caught_by` list fails. A run that did not finish every test counts as "not measured", never as caught. Failures of other tests are listed apart, because each is either a side effect of the bug or a flaky test.
 - **REQ-PLANT-003:** `caught_by` is written before the first run. Changing it later needs a reason in the pull request.

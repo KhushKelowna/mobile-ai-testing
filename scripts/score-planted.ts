@@ -22,13 +22,14 @@ function resultsOf(id: string, folder: string): TestResult[] | null {
   }
 }
 
+const ids = (titles: string[]) => [...new Set(titles.map((title) => title.split(":")[0]))].join(", ") || "none";
+
 const bugs = plantedBugs.parse(parse(readFileSync("planted-bugs.yaml", "utf8")));
 const verdicts = bugs.map((bug) => judge(bug, resultsOf(bug.id, folder)));
 const caught = verdicts.filter((v) => v.verdict === "caught").length;
 console.log(`## ${caught} of ${bugs.length} planted bugs caught\n`);
-console.log("| Planted bug | Verdict | Tests that failed |\n| --- | --- | --- |");
+console.log("| Planted bug | Verdict | Expected tests that failed | Other tests that failed |\n| --- | --- | --- | --- |");
 for (const v of verdicts) {
-  const ids = [...new Set(v.failed.map((title) => title.split(":")[0]))].join(", ");
-  console.log(`| ${v.what} | ${v.verdict} | ${ids || "none"} |`);
+  console.log(`| ${v.what} | ${v.verdict} | ${ids(v.failed)} | ${ids(v.alsoFailed)} |`);
 }
 if (caught < bugs.length) process.exitCode = 1;

@@ -38,7 +38,7 @@ describe("planted bugs", () => {
 
   it("REQ-PLANT-002: only a failure of an expected requirement counts as caught", () => {
     expect(judge(bug, [{ title: "REQ-PHONE-001: a", passed: false }]).verdict).toBe("caught");
-    expect(judge(bug, [{ title: "REQ-PHONE-002: b", passed: false }])).toMatchObject({ verdict: "missed", failed: ["REQ-PHONE-002: b"] });
+    expect(judge(bug, [{ title: "REQ-PHONE-002: b", passed: false }])).toMatchObject({ verdict: "missed", failed: [], alsoFailed: ["REQ-PHONE-002: b"] });
     expect(judge(bug, null).verdict).toBe("not measured");
   });
 });

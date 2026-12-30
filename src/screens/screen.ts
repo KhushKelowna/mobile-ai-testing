@@ -14,15 +14,21 @@ export abstract class Screen {
   }
 
   /**
-   * Scrolls down until this part is on screen. The app's test page has one scrolling view inside
-   * another, so the search itself can match twice: it only scrolls, and the id finds the part.
+   * Scrolls down until this part is on screen. Android's own search (UiScrollable) sometimes gives
+   * up halfway, so this stops only when several swipes in a row change nothing.
    */
   protected async scrollTo(id: string): Promise<void> {
-    await this.driver.findElement(
-      "-android uiautomator",
-      `new UiScrollable(new UiSelector().scrollable(true).className("android.widget.ScrollView")).setMaxSearchSwipes(60).scrollIntoView(new UiSelector().resourceId("${id}"))`,
-    );
-    await this.byId(id).waitForDisplayed({ timeout: 20_000 });
+    const { width, height } = await this.driver.getWindowSize();
+    const area = { left: Math.round(width * 0.1), top: Math.round(height * 0.3), width: Math.round(width * 0.8), height: Math.round(height * 0.6) };
+    let before = "";
+    let unchanged = 0;
+    while (!(await this.shows(id))) {
+      const now = await this.driver.getPageSource();
+      unchanged = now === before ? unchanged + 1 : 0;
+      if (unchanged === 3) throw new Error(`Scrolled to the end without finding ${id}`);
+      before = now;
+      await this.driver.execute("mobile: scrollGesture", { ...area, direction: "down", percent: 0.9 });
+    }
   }
 
   async shows(id: string): Promise<boolean> {
