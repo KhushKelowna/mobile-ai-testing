@@ -44,9 +44,23 @@ export function spokenName(node: ScreenNode): string {
   return (own || node.children.map(spokenName).filter(Boolean).join(" ")).trim();
 }
 
-/** Buttons and links of the app that a screen reader user would hear nothing for (REQ-PHONE-011). */
+/** Buttons and links of the app whose spoken name has no words, such as none at all or "✓" (REQ-PHONE-011). */
 export function silentControls(source: ScreenNode, appPackage: string): string[] {
   return allNodes(source)
-    .filter((n) => n.attributes.clickable === "true" && n.attributes.package === appPackage && !spokenName(n))
+    .filter((n) => n.attributes.clickable === "true" && n.attributes.package === appPackage && !/[\p{L}\p{N}]/u.test(spokenName(n)))
     .map((n) => n.attributes["resource-id"] || n.attributes.bounds || "unknown");
+}
+
+export function partsWithId(source: ScreenNode, idPrefix: string): ScreenNode[] {
+  return allNodes(source).filter((n) => n.attributes["resource-id"]?.startsWith(idPrefix));
+}
+
+/**
+ * Whether a part reaches the left or right edge of the screen (REQ-PHONE-015). Android cuts bounds
+ * off at the edge, so a part that touches it may continue outside.
+ */
+export function touchesEdge(node: ScreenNode, screenWidth: number): boolean {
+  const bounds = /^\[(-?\d+),-?\d+\]\[(-?\d+),-?\d+\]$/.exec(node.attributes.bounds ?? "");
+  if (!bounds) throw new Error(`No bounds on ${node.attributes["resource-id"] ?? "an element"}`);
+  return Number(bounds[1]) <= 0 || Number(bounds[2]) >= screenWidth;
 }

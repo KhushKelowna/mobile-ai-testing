@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { parsePageSource, partsWithId, touchesEdge } from "../lib/page-source.ts";
 import { Screen } from "./screen.ts";
 
 /** One test: its score, label, results and latest failure. */
@@ -13,15 +14,15 @@ export class TestScreen extends Screen {
     await this.scrollTo("latest-failure-run");
   }
 
-  /** Whether these parts are fully inside the screen's width. */
-  async fitsWidth(...ids: string[]): Promise<Record<string, boolean>> {
+  async scrollToResults(): Promise<void> {
+    await this.scrollTo("result-strip");
+  }
+
+  /** Which parts whose id starts like this reach the screen's edge. Fails if there are none at all. */
+  async cutOff(idPrefix: string): Promise<string[]> {
     const { width } = await this.driver.getWindowSize();
-    const fits: Record<string, boolean> = {};
-    for (const id of ids) {
-      const element = await this.byId(id).getElement();
-      const [{ x }, size] = [await element.getLocation(), await element.getSize()];
-      fits[id] = size.width > 0 && x >= 0 && x + size.width <= width;
-    }
-    return fits;
+    const parts = partsWithId(parsePageSource(await this.driver.getPageSource()), idPrefix);
+    expect(parts.length, `parts called ${idPrefix}… on screen`).toBeGreaterThan(0);
+    return parts.filter((part) => touchesEdge(part, width)).map((part) => part.attributes["resource-id"] ?? "");
   }
 }

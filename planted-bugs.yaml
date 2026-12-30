@@ -1,0 +1,75 @@
+# Bugs we put into the app on purpose, one build each, to check that the suite notices them
+# (REQ-PLANT-001). Each edit replaces text that must occur exactly once in the app's file.
+# `caught_by` was written before the first run (REQ-PLANT-003).
+- id: offline-label-missing
+  what: Saved data is shown as if it were fresh.
+  file: src/lib/cache.ts
+  find: "updatedAt: cached.savedAt, offline: true"
+  replace: "updatedAt: cached.savedAt, offline: false"
+  caught_by: [REQ-PHONE-003, REQ-PHONE-007, REQ-PHONE-008]
+- id: nothing-saved
+  what: Loaded data is never saved for offline use.
+  file: src/lib/cache.ts
+  find: "await AsyncStorage.setItem(PREFIX + key, JSON.stringify({ data, savedAt })).catch(() => undefined);"
+  replace: ""
+  caught_by: [REQ-PHONE-003, REQ-PHONE-005, REQ-PHONE-007, REQ-PHONE-008]
+- id: one-shared-save
+  what: All projects share one saved list, so offline the app shows the wrong project's tests.
+  file: src/lib/cache.ts
+  find: "const cached = await readCache<T>(key);"
+  replace: 'const cached = await readCache<T>(key.startsWith("tests:") ? ((await AsyncStorage.getAllKeys()).find((k) => k.startsWith(PREFIX + "tests:")) ?? "").slice(PREFIX.length) : key);'
+  caught_by: [REQ-PHONE-005]
+- id: late-answer-wins
+  what: A slow answer for the previous project replaces the chosen project's tests. The real app had this bug.
+  file: src/hooks/use-cached.ts
+  find: "        if (request !== newest.current) return;\n        setState({ loaded"
+  replace: "        setState({ loaded"
+  caught_by: [REQ-PHONE-006]
+- id: sign-in-page-crash
+  what: A Wi-Fi sign-in page is taken for data and crashes the app. The real app had this bug.
+  file: src/lib/api.ts
+  find: "response.json().catch(() => null)"
+  replace: "response.json().catch(() => ({}))"
+  caught_by: [REQ-PHONE-007]
+- id: waits-forever
+  what: The app never gives up on a silent server. The real app had this bug.
+  file: src/lib/api.ts
+  find: "setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)"
+  replace: "setTimeout(() => undefined, REQUEST_TIMEOUT_MS)"
+  caught_by: [REQ-PHONE-008]
+- id: retry-does-nothing
+  what: Try again does nothing on the first screen.
+  file: src/app/index.tsx
+  find: "onRetry={projects.refresh}"
+  replace: "onRetry={() => undefined}"
+  caught_by: [REQ-PHONE-004, REQ-PHONE-007]
+- id: refresh-forgets-tests
+  what: Pull to refresh reloads the projects but not the tests.
+  file: src/app/index.tsx
+  find: "        projects.refresh();\n        tests.refresh();"
+  replace: "        projects.refresh();"
+  caught_by: [REQ-PHONE-002, REQ-PHONE-007, REQ-PHONE-009]
+- id: project-forgotten
+  what: The chosen project is not remembered when Android ends the app.
+  file: src/app/index.tsx
+  find: "    AsyncStorage.setItem(PROJECT_KEY, next).catch(() => undefined);\n"
+  replace: ""
+  caught_by: [REQ-PHONE-012]
+- id: back-leaves-the-app
+  what: The phone's back button leaves the app instead of returning to the list.
+  file: src/app/index.tsx
+  find: "router.push({"
+  replace: "router.replace({"
+  caught_by: [REQ-PHONE-011, REQ-PHONE-013]
+- id: silent-result-cells
+  what: The result squares have no name for a screen reader.
+  file: src/components/test-detail-view.tsx
+  find: "              accessibilityLabel={`${s.label}, ${when(entry.startedAt)}, commit ${entry.commitSha.slice(0, 7)}`}\n"
+  replace: ""
+  caught_by: [REQ-PHONE-011]
+- id: results-do-not-wrap
+  what: The result squares stay on one line, so most of them are off the screen.
+  file: src/components/test-detail-view.tsx
+  find: 'flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6'
+  replace: 'flexDirection: "row", gap: 4, marginTop: 6'
+  caught_by: [REQ-PHONE-015]

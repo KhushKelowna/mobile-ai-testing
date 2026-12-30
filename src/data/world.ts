@@ -61,10 +61,10 @@ export function detailOf(world: World, testId: string): TestDetail | null {
   for (const project of world.projects) {
     const row = world.tests[project.slug]?.find((t) => t.testId === testId);
     if (!row) continue;
-    const history = Array.from({ length: 12 }, (_, i) => ({
+    const history = Array.from({ length: 30 }, (_, i) => ({
       resultId: `${testId}-r${i}`,
       status: row.score && i % 4 === 1 ? ("failed" as const) : ("passed" as const),
-      commitSha: `${i.toString(16)}abcdef1234567`,
+      commitSha: `${i.toString(16).padStart(2, "0")}abcdef1234567`,
       branch: "main",
       runUrl: `https://example.com/runs/${i}`,
       startedAt: new Date(DAY + i * 60_000).toISOString(),
