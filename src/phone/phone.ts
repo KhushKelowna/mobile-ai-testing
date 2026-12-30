@@ -41,6 +41,7 @@ export class Phone {
     await shell("settings put system font_scale 1.0");
     await this.goOnline();
     await shell(`pm clear ${APP_PACKAGE}`);
+    await adb("logcat", "-b", "main,crash", "-c");
   }
 
   async openApp(): Promise<void> {
@@ -106,7 +107,7 @@ export class Phone {
   }
 
   async crashLog(): Promise<string> {
-    return adb("logcat", "-d", "-t", "400", "AndroidRuntime:E", "ReactNativeJS:V", "ReactNative:W", "*:S");
+    return adb("logcat", "-d", "-b", "main,crash", "AndroidRuntime:E", "ReactNativeJS:V", "ReactNative:W", "*:S");
   }
 
   private reachesServer(): Promise<boolean> {

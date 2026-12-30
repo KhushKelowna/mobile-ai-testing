@@ -13,12 +13,16 @@ export abstract class Screen {
     return this.driver.$$(`android=new UiSelector().resourceIdMatches("^${prefix}.*")`);
   }
 
-  protected async scrollTo(id: string) {
-    const found = this.driver.$(
-      `android=new UiScrollable(new UiSelector().scrollable(true).className("android.widget.ScrollView")).setMaxSearchSwipes(60).scrollIntoView(new UiSelector().resourceId("${id}"))`,
+  /**
+   * Scrolls down until this part is on screen. The app's test page has one scrolling view inside
+   * another, so the search itself can match twice: it only scrolls, and the id finds the part.
+   */
+  protected async scrollTo(id: string): Promise<void> {
+    await this.driver.findElement(
+      "-android uiautomator",
+      `new UiScrollable(new UiSelector().scrollable(true).className("android.widget.ScrollView")).setMaxSearchSwipes(60).scrollIntoView(new UiSelector().resourceId("${id}"))`,
     );
-    await found.waitForDisplayed({ timeout: 90_000 });
-    return found;
+    await this.byId(id).waitForDisplayed({ timeout: 20_000 });
   }
 
   async shows(id: string): Promise<boolean> {
