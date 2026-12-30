@@ -1,0 +1,116 @@
+name: Planted bugs
+
+# Checks the tests themselves: builds the app once per planted bug, runs the whole suite on each
+# build, and says which bugs were caught (REQ-PLANT-002). Runs weekly, by hand, or when a pull
+# request gets the label `planted-bugs`.
+on:
+  schedule:
+    - cron: "23 9 * * 1"
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'planted-bugs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      bugs: ${{ steps.list.outputs.bugs }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - id: list
+        run: |
+          echo "bugs=$(npm run -s planted -- list)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(node -p "require('./app-under-test.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: KhushKelowna/flaky-test-radar
+          ref: ${{ steps.list.outputs.commit }}
+          path: .app
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('.app/mobile/package-lock.json') }}
+      - name: Build the app once per bug
+        env:
+          BUGS: ${{ steps.list.outputs.bugs }}
+        run: |
+          for bug in $(jq -r '.[]' <<< "$BUGS"); do
+            echo "::group::$bug"
+            git -C .app checkout -- mobile/src
+            npm run -s planted -- apply "$bug" .app
+            scripts/build-app.sh .app "apks/$bug.apk"
+            echo "::endgroup::"
+          done
+          # Two equal APKs would mean that a bug did not make it into its build.
+          test "$(sha256sum apks/*.apk | cut -d' ' -f1 | sort -u | wc -l)" = "$(jq length <<< "$BUGS")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks-with-bugs
+          path: apks/
+          retention-days: 2
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        bug: ${{ fromJSON(needs.build.outputs.bugs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks-with-bugs
+          path: apks
+      - uses: ./.github/actions/phone
+        with:
+          # Failing tests are the point here. The score job judges them.
+          script: scripts/run-android.sh "apks/${{ matrix.bug }}.apk" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: planted-${{ matrix.bug }}
+          path: reports/results.json
+          retention-days: 14
+
+  score:
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: planted-*
+          path: downloads
+      - name: Score
+        run: |
+          mkdir -p runs
+          for folder in downloads/planted-*/; do name=$(basename "$folder"); mv "$folder" "runs/${name#planted-}"; done
+          npx tsx scripts/score-planted.ts runs | tee -a "$GITHUB_STEP_SUMMARY"

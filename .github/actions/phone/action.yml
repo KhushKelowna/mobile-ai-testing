@@ -1,0 +1,30 @@
+name: Android phone
+description: Installs the tests and Appium, starts an Android 14 emulator and runs a script on it.
+inputs:
+  script:
+    description: The command to run while the emulator is up. It must be one line.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install the tests and Appium
+      shell: bash
+      run: |
+        npm ci
+        npm install -g appium@4.1.0
+        appium driver install uiautomator2@10.8.7
+    - name: Let the emulator use the processor directly
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        # Plain Android without Google's apps, which the app does not use and which keep the phone busy.
+        target: default
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+        disable-animations: true
+        script: ${{ inputs.script }}
