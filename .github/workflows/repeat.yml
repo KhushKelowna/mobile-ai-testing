@@ -33,7 +33,7 @@ jobs:
           fail-on-cache-miss: true
       - uses: ./.github/actions/phone
         with:
-          script: scripts/run-android.sh apks/app.apk --repeat-each 5
+          script: scripts/run-android.sh apks/app.apk --repeat-each 5 --max-failures 5
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
