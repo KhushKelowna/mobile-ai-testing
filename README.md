@@ -24,6 +24,23 @@ in [`app-under-test.json`](app-under-test.json).
 One limit is written down and not fixed: if you change the phone's text size while a test is open,
 the app goes back to its list.
 
+## Can you trust the suite?
+
+| Check | Result |
+| --- | --- |
+| 12 bugs planted in the app, one build each ([run](https://github.com/KhushKelowna/mobile-ai-testing/actions/runs/52736267205)) | 12 caught, each by a test chosen before the first run |
+| All 17 tests repeated 20 times on the fixed app ([run](https://github.com/KhushKelowna/mobile-ai-testing/actions/runs/52736264172)) | 340 of 340 passed |
+
+Three of the planted bugs are the real ones above, put back in.
+
+## Where Claude got it wrong
+
+| Mistake | How it showed | Fix |
+| --- | --- | --- |
+| Trusted Android's built-in search to scroll to an element | It sometimes gave up halfway: 4 unrelated failures in 12 planted-bug runs | The suite scrolls by itself and stops only when nothing moves |
+| Assumed that a frozen screen meant a frozen app | One phone failed every test. The recorded phone state showed the emulator's own home screen had stopped responding, and Android had put its box over the app | Those boxes are hidden, and the emulator runs plain Android without Google's apps |
+| Expected a test to stay open after a text size change | The test failed, but the app's specs never promised that | Written down as a limit, and the test now checks that the app keeps working |
+
 ## How it works
 
 ```
@@ -36,9 +53,10 @@ Playwright Test ── Appium ──▶ Android emulator ──▶ the app, a re
 - **The network is part of the test.** The app talks to a small stand-in server that breaks on
   demand, so a test can hold back one answer and see what the screen does. CI checks the live
   server's answers against the same contract, so the stand-in stays true to it.
-- **The tests are tested.** [`planted-bugs.yaml`](planted-bugs.yaml) holds 12 bugs. The Planted bugs
-  workflow builds the app once with each and runs the whole suite, to see whether the right test fails.
-- **No retries, no skipped tests, no fixed sleeps.**
+- **The tests are tested.** [`planted-bugs.yaml`](planted-bugs.yaml) holds the 12 bugs. The Planted
+  bugs workflow builds the app once with each and runs the whole suite, to see whether the right test fails.
+- **No retries, no skipped tests, no fixed sleeps.** The label `repeat-tests` runs everything 20
+  times to find flaky tests.
 
 What each test checks, and which app requirement it comes from, is in
 [docs/requirements.md](docs/requirements.md).
