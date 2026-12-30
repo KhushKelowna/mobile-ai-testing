@@ -41,7 +41,7 @@ export class Phone {
     await shell("settings put system font_scale 1.0");
     await this.goOnline();
     await shell(`pm clear ${APP_PACKAGE}`);
-    await adb("logcat", "-b", "main,crash", "-c");
+    await adb("logcat", "-b", "main,system,crash", "-c");
   }
 
   async openApp(): Promise<void> {
@@ -106,8 +106,18 @@ export class Phone {
     return silentControls(parsePageSource(await this.driver.getPageSource()), APP_PACKAGE);
   }
 
-  async crashLog(): Promise<string> {
-    return adb("logcat", "-d", "-b", "main,crash", "AndroidRuntime:E", "ReactNativeJS:V", "ReactNative:W", "*:S");
+  /** What Android says about the app and its own launches, for a failed test (REQ-RUN-004). */
+  async stateReport(): Promise<string> {
+    const parts: [string, string][] = [
+      ["windows", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|mAwake'"],
+      ["activities", "dumpsys activity activities | grep -E 'ResumedActivity|\\* Hist|\\* Task' | head -20"],
+      ["processes", `ps -A -o PID,STAT,ETIME,NAME | grep -E 'flakytestradar|system_server|launcher'`],
+      ["not responding", "dumpsys activity lastanr | head -40"],
+      ["log", "logcat -d -b main,system,crash -v time ActivityTaskManager:I ActivityManager:I WindowManager:W ReactNativeJS:V ReactNative:W AndroidRuntime:E '*:S' | tail -60"],
+    ];
+    const lines: string[] = [];
+    for (const [name, command] of parts) lines.push(`--- ${name}`, (await shell(`${command} || true`)).trim());
+    return lines.join("\n");
   }
 
   private reachesServer(): Promise<boolean> {

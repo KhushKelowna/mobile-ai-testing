@@ -47,8 +47,12 @@ export const test = base.extend<Fixtures, { driver: Driver; server: RadarServer 
     await use(phone);
     await testInfo.attach("how it ended", { body: Buffer.from(await driver.takeScreenshot(), "base64"), contentType: "image/png" });
     if (testInfo.status !== testInfo.expectedStatus) {
-      await testInfo.attach("screen contents", { body: await driver.getPageSource(), contentType: "text/xml" });
-      await testInfo.attach("crash log", { body: await phone.crashLog(), contentType: "text/plain" });
+      // The phone's own view first, because a frozen screen makes Appium's page source fail.
+      const report = await phone.stateReport();
+      console.log(report);
+      await testInfo.attach("phone state", { body: report, contentType: "text/plain" });
+      const source = await driver.getPageSource().catch((error: unknown) => `No page source: ${String(error)}`);
+      await testInfo.attach("screen contents", { body: source, contentType: "text/xml" });
     }
   },
   list: async ({ driver }, use) => {

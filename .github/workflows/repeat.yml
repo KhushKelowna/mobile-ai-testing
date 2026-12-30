@@ -1,0 +1,42 @@
+name: Repeat tests
+
+# Runs every test 20 times on the app that the Android workflow has built, to find flaky tests
+# (REQ-RUN-006). Starts when a pull request gets the label `repeat-tests`.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    if: github.event.label.name == 'repeat-tests'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: app
+        run: echo "commit=$(node -p "require('./app-under-test.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: apks
+          key: apk-${{ steps.app.outputs.commit }}-${{ hashFiles('scripts/build-app.sh') }}
+          fail-on-cache-miss: true
+      - uses: ./.github/actions/phone
+        with:
+          script: scripts/run-android.sh apks/app.apk --repeat-each 5
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: repeat-${{ matrix.phone }}
+          path: playwright-report/
+          retention-days: 14

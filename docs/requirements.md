@@ -41,8 +41,9 @@ mobile apps that the app's specs do not spell out.
 - **REQ-RUN-001:** Every test starts with a newly installed app, a healthy network, normal text size and fresh data.
 - **REQ-RUN-002:** The Android tests run on every pull request and every push to `main`. Other repositories can call the same workflow with their own app commit.
 - **REQ-RUN-003:** No retries and no skipped tests. A test that needs a second try is a finding.
-- **REQ-RUN-004:** Every test keeps a screenshot of how it ended. A failed test also keeps the screen's contents and the crash log.
+- **REQ-RUN-004:** Every test keeps a screenshot of how it ended. A failed test also keeps the screen's contents and what Android logged about the app.
 - **REQ-RUN-005:** Every Android run writes its results, test by test, to the run's summary page.
+- **REQ-RUN-006:** The label `repeat-tests` on a pull request runs every test 20 times on the same app, to find tests that do not always give the same result.
 
 ## Planted bugs (REQ-PLANT)
 
